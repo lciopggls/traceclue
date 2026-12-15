@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "split": "test",
+  "collection": "flowpay_docs_v1_qwen3_06b",
+  "manifest_sha256": "3d4c8ab8fc6f04082b4e9ce1e02ae6a3dbf5433c4378dc135cea0331d96200ca",
+  "model": "qwen3-embedding:0.6b",
+  "questions_count": 96,
+  "simple_retrieval": 56,
+  "multi_document": 40,
+  "rrf_k": 60,
+  "candidate_depth": 30,
+  "bm25_k1": 1.5,
+  "bm25_b": 0.75,
+  "aggregation": "macro",
+  "metrics": {
+    "dense": {
+      "doc_id@5": {
+        "hit": 0.63541667,
+        "recall": 0.515625,
+        "rr": 0.44774306,
+        "full": 0.39583333
+      },
+      "section@5": {
+        "hit": 0.39583333,
+        "recall": 0.32291667,
+        "rr": 0.23229167,
+        "full": 0.25
+      },
+      "doc_id@10": {
+        "hit": 0.78125,
+        "recall": 0.671875,
+        "rr": 0.46630291,
+        "full": 0.5625
+      },
+      "section@10": {
+        "hit": 0.58333333,
+        "recall": 0.47916667,
+        "rr": 0.25640294,
+        "full": 0.375
+      }
+    },
+    "bm25-cap2": {
+      "doc_id@5": {
+        "hit": 0.6875,
+        "recall": 0.58854167,
+        "rr": 0.43940972,
+        "full": 0.48958333
+      },
+      "section@5": {
+        "hit": 0.625,
+        "recall": 0.52604167,
+        "rr": 0.38680556,
+        "full": 0.42708333
+      },
+      "doc_id@10": {
+        "hit": 0.82291667,
+        "recall": 0.73958333,
+        "rr": 0.45796544,
+        "full": 0.65625
+      },
+      "section@10": {
+        "hit": 0.75,
+        "recall": 0.64583333,
+        "rr": 0.40388558,
+        "full": 0.54166667
+      }
+    },
+    "rrf-cap3": {
+      "doc_id@5": {
+        "hit": 0.79166667,
+        "recall": 0.65625,
+        "rr": 0.49809028,
+        "full": 0.52083333
+      },
+      "section@5": {
+        "hit": 0.64583333,
+        "recall": 0.515625,
+        "rr": 0.37899306,
+        "full": 0.38541667
+      },
+      "doc_id@10": {
+        "hit": 0.90625,
+        "recall": 0.82291667,
+        "rr": 0.51321511,
+        "full": 0.73958333
+      },
+      "section@10": {
+        "hit": 0.76041667,
+        "recall": 0.671875,
+        "rr": 0.39459739,
+        "full": 0.58333333
+      }
+    }
+  },
+  "latency": {
+    "dense": {
+      "p50_ms": 237.8187,
+      "p95_ms": 371.4665
+    },
+    "bm25-cap2": {
+      "p50_ms": 0.7377,
+      "p95_ms": 1.1223
+    },
+    "rrf-cap3": {
+      "p50_ms": 251.0518,
+      "p95_ms": 376.461
+    }
+  }
+}

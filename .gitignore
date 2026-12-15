@@ -1,4 +1,8 @@
 .DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
 .env
 .env.*
 !.env.example
@@ -7,11 +11,30 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+.vite/
 node_modules/
 dist/
 var/
 *.egg-info/
 *.tsbuildinfo
+
+# 本地日志、数据库与实验产物；仅在 docs/results/ 保留汇总数据
+*.log
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+*.dump
+/outputs/
+/artifacts/
+/docs/results/*
+!/docs/results/dev-summary.json
+!/docs/results/test-summary.json
 
 # 模拟器生成的业务快照，由 dataset 工程重新构建，不进版本库
 dataset/data/generated/
