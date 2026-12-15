@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Literal
 
 from traceclue.core.json import JsonObject, require_object
 from traceclue.core.llm.embedding import EmbeddingSettings
@@ -54,6 +55,7 @@ class Settings:
     embedding: EmbeddingSettings | None = None
     sources_config: Path | None = None
     knowledge_collection_id: str | None = None
+    retrieval_strategy: Literal['dense', 'bm25', 'hybrid'] = 'dense'
 
     # 保留复现所需的运行设置；认证环境变量的值不属于快照内容。
     def snapshot(self) -> JsonObject:

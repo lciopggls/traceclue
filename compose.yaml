@@ -57,6 +57,7 @@ services:
       TRACECLUE_DATASET_PATH: /dataset/data
       TRACECLUE_DATASET_ROOT: /dataset
       TRACECLUE_CONFIG: /app/backend/configs/local.toml
+      TRACECLUE_RETRIEVAL_STRATEGY: ${TRACECLUE_RETRIEVAL_STRATEGY:-}
       TRACECLUE_HOST: 0.0.0.0
       TRACECLUE_DATA_DIR: /app/var/live
       TRACECLUE_WORKFLOW: s3

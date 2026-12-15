@@ -10,16 +10,23 @@ from traceclue.core.llm.embedding import EmbeddingClient
 from traceclue.core.llm.embedding.settings import same_vector_space
 
 from .contracts import Passage, VectorStore
+from .hybrid import BM25, fuse, select_hits
+from traceclue.core.llm.embedding.ollama import retrieval_input
 
 
 class KnowledgeClient:
     """提供有日志的知识构建与检索能力，不决定业务查询策略。"""
 
-    def __init__(self, store: VectorStore, embeddings: EmbeddingClient, tracer: EventSink):
+    def __init__(self, store: VectorStore, embeddings: EmbeddingClient, tracer: EventSink,
+                 *, lexical: BM25 | None = None, strategy: str = 'dense',
+                 indexed_collection: str | None = None):
         """接收向量存储、嵌入客户端与本轮追踪；存储连接的生命周期由调用方负责。"""
         self.store: VectorStore = store
         self.embeddings: EmbeddingClient = embeddings
         self.tracer: EventSink = tracer
+        self.lexical = lexical
+        self.strategy = strategy
+        self.indexed_collection = indexed_collection
 
     # 已成功入库的批次不会重算；外部请求成功但入库失败的批次重试时可能再次请求。
     async def embed_pending(self, collection_id: str) -> int:
@@ -65,9 +72,12 @@ class KnowledgeClient:
         取消与异常记录后继续上抛，不返回空结果掩盖系统故障。
         """
         call_id = new_id("retrieval")
+        # The in-memory index covers a single unfiltered collection.
+        strategy = self.strategy if not filters and collection_id == self.indexed_collection else 'dense'
         await self.tracer.emit(
             "knowledge.request",
             {
+                "strategy": strategy,
                 "collection_id": collection_id,
                 "query": text,
                 "limit": limit,
@@ -89,10 +99,21 @@ class KnowledgeClient:
                 require_object(filters)
             # 查询文本和文档分块必须处于同一向量空间；前面已核对完整模型身份。
             # 这里不会自动改写问题或拼接业务提示，那些策略由 workflows 决定。
-            batch = await self.embeddings.embed([text])
-            result = await asyncio.to_thread(
-                self.store.search, collection_id, batch, limit, filters
-            )
+            if strategy == 'dense':
+                batch = await self.embeddings.embed([text])
+                result = await asyncio.to_thread(self.store.search, collection_id, batch, limit, filters)
+            else:
+                if self.lexical is None:
+                    raise RuntimeError('Missing lexical index')
+                depth = max(30, limit)
+                query = text.removeprefix(retrieval_input(''))
+                sparse = self.lexical.search(query, depth)
+                if strategy == 'bm25':
+                    result = select_hits(sparse, limit, 2)
+                else:
+                    batch = await self.embeddings.embed([text])
+                    dense = await asyncio.to_thread(self.store.search, collection_id, batch, depth, filters)
+                    result = select_hits(fuse(dense, sparse, k=60), limit, 3)
             # 事件载荷保留完整溯源；只有交给模型的那一份会被投影成四个字段。
             await self.tracer.emit(
                 "knowledge.response",

@@ -12,6 +12,7 @@ from traceclue.core.config import Settings
 from traceclue.core.data_sources import DataSources, SourceClient
 from traceclue.core.json import JsonObject
 from traceclue.core.knowledge.client import KnowledgeClient
+from traceclue.core.knowledge.hybrid import BM25
 from traceclue.core.knowledge.contracts import Collection, DocumentRetriever, VectorStore
 from traceclue.core.llm.embedding import EmbeddingClient
 from traceclue.core.llm.embedding.openai_embedding import OpenAiEmbeddingModel
@@ -52,6 +53,7 @@ class RuntimeResources:
         测试和演示据此避免依赖真实向量库。
         """
         self.settings: Settings = settings
+        self.lexical: BM25 | None = None
         self.sources: DataSources | None = sources
         self.knowledge: KnowledgeReader | None = knowledge
         self.vectors: VectorStore | None = vectors
@@ -65,7 +67,9 @@ class RuntimeResources:
         if self.vectors is None or self.settings.embedding is None:
             return None
         embeddings = EmbeddingClient(OpenAiEmbeddingModel(self.settings.embedding), tracer)
-        return KnowledgeClient(self.vectors, embeddings, tracer)
+        return KnowledgeClient(self.vectors, embeddings, tracer, lexical=self.lexical,
+                               strategy=self.settings.retrieval_strategy,
+                               indexed_collection=self.settings.knowledge_collection_id)
 
     @classmethod
     def from_settings(cls, settings: Settings) -> RuntimeResources:
@@ -83,7 +87,14 @@ class RuntimeResources:
             else None
         )
         # 检索与版本核对共用同一个连接池；管理器结束全部任务后再统一关闭。
-        return cls(settings, sources, knowledge, knowledge)
+        resources = cls(settings, sources, knowledge, knowledge)
+        if knowledge and settings.knowledge_collection_id and settings.retrieval_strategy != 'dense':
+            try:
+                resources.lexical = BM25(knowledge.index_passages(settings.knowledge_collection_id))
+            except Exception:
+                resources.close()
+                raise
+        return resources
 
     def close(self) -> None:
         """关闭本对象持有的知识读取器；调用前应结束所有使用它的 Run。"""
