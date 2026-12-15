@@ -10,7 +10,7 @@
 | 了解混合检索 | [检索设计](retrieval.md) → [检索客户端](../backend/src/traceclue/core/knowledge/client.py) → [BM25 与 RRF](../backend/src/traceclue/core/knowledge/hybrid.py) → [向量查询](../backend/src/traceclue/core/knowledge/store.py) |
 | 调整自动选择规则 | [前端选项及请求字段](../frontend/src/lib/session-api.ts) → [MessageBody](../backend/src/traceclue/core/http/app.py) → [choose_strategy](../backend/src/traceclue/core/execution/manager.py) → [实际策略记录](../backend/src/traceclue/core/knowledge/client.py) |
 | 新增业务查询工具 | 先核对[数据访问策略](../backend/policies/sources.toml)，再看[读数据](../backend/src/traceclue/core/data_sources/reader.py)、[工具参数和执行适配](../backend/src/traceclue/core/data_sources/tools.py)，最后在 [s3.py](../backend/src/traceclue/workflows/s3.py) 声明并注册工具。 |
-| 复现召回率 | [实验步骤](evaluation.md) → [计分方式](../scripts/evaluation/metrics.py) → [开发集对照](../scripts/evaluation/compare.py) → [固定参数测试](../scripts/evaluation/holdout.py) |
+| 评估检索效果 | [评测流程](evaluation.md) → [计分方式](../scripts/evaluation/metrics.py) → [开发集对照](../scripts/evaluation/compare.py) → [固定参数测试](../scripts/evaluation/holdout.py) |
 
 ## 文档与结果
 
@@ -21,7 +21,7 @@
 | [docs/getting-started.md](getting-started.md) | 如何准备数据、启动服务和排查端口问题？ |
 | [docs/architecture.md](architecture.md) | 一轮排障如何串起会话、模型、工具和事件记录？ |
 | [docs/retrieval.md](retrieval.md) | 用户选择、配置默认值和实际检索策略如何对应？ |
-| [docs/evaluation.md](evaluation.md) | 如何对齐证据、计算召回率、复现实验和核对真实对话？ |
+| [docs/evaluation.md](evaluation.md) | 如何运行评测、计算召回率并核对端到端测试结果？ |
 | [开发集摘要](results/dev-summary.json) | 24 道题、12 组检索配置的汇总指标。 |
 | [测试集摘要](results/test-summary.json) | 96 道题、3 套固定方案的汇总指标和检索延迟。 |
 
@@ -67,7 +67,7 @@
 | [run-trace.tsx](../frontend/src/components/run-trace.tsx)、[trace-message.tsx](../frontend/src/components/trace-message.tsx) | 筛选运行轨迹，展开模型请求和工具输入输出。 |
 | [components/ui/](../frontend/src/components/ui/)、[style.css](../frontend/src/style.css)、[vite.config.ts](../frontend/vite.config.ts) | 基础组件、全局样式与开发服务器代理。 |
 
-## 启动与实验脚本
+## 启动与评测脚本
 
 命令从仓库根目录运行。日常启动只需 `python scripts/start.py`，无需逐个执行下列脚本。
 
@@ -76,8 +76,8 @@
 | [start.py](../scripts/start.py)、[development/](../scripts/development/) | 解析数据集位置，准备服务并检查就绪状态；`environment.py` 读取环境配置，`checks.py` 检查数据库和模型。 |
 | [database.py](../scripts/database.py)、[knowledge.py](../scripts/knowledge.py)、[ingestion/](../scripts/ingestion/) | 数据库迁移与角色配置；知识库计划、构建和校验。`corpus.py` 核对清单，`pipeline.py` 执行构建，`runner.py` 装配资源并输出报告。 |
 | [evaluation/run.py](../scripts/evaluation/run.py)、[metrics.py](../scripts/evaluation/metrics.py) | 筛选题型、对齐标注小节、跑纯向量基线；计算命中率、召回率、倒数排名和完全召回率。 |
-| [analysis.py](../scripts/evaluation/analysis.py) | 重放开发集报告，检查目标排名、同源重复和前 10 个候选去重后的变化。 |
-| [compare.py](../scripts/evaluation/compare.py)、[holdout.py](../scripts/evaluation/holdout.py) | 前者在开发集比较 12 组配置；后者在测试集比较 3 套固定方案并独立计时。两者均不评测 `auto`。 |
-| [test_metrics.py](../scripts/evaluation/test_metrics.py)、[test_hybrid.py](../scripts/evaluation/test_hybrid.py)、[check_agent.py](../scripts/evaluation/check_agent.py) | 分别验证计分、排序算法和 Agent 工具调用。集成测试用固定聊天响应驱动本地检索，不评价真实模型的回答。 |
+| [analysis.py](../scripts/evaluation/analysis.py) | 分析开发集报告，检查目标排名、同源重复和前 10 个候选去重后的变化。 |
+| [compare.py](../scripts/evaluation/compare.py)、[holdout.py](../scripts/evaluation/holdout.py) | 开发集比较 12 组配置，测试集比较 3 套固定方案并独立计时。`auto` 的选择规则见[检索设计](retrieval.md)。 |
+| [test_metrics.py](../scripts/evaluation/test_metrics.py)、[test_hybrid.py](../scripts/evaluation/test_hybrid.py)、[check_agent.py](../scripts/evaluation/check_agent.py) | 分别验证计分、排序算法和 Agent 工具调用。集成测试用固定聊天响应触发本地检索，核对工具返回的片段和排名。 |
 
-原始逐题报告位于本地 `var/evaluation/`，运行事件位于 `var/live/`。这两个目录及外部 FlowPay 数据集均不随仓库分发；复现请按[实验说明](evaluation.md)准备环境。
+逐题报告保存在本地 `var/evaluation/`，运行事件保存在 `var/live/`。FlowPay 数据集需单独准备，评测环境和运行命令见[检索评测](evaluation.md)。

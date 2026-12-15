@@ -1,6 +1,6 @@
 # TraceClue 项目启动手册
 
-本手册适用于首次在本机运行 TraceClue。获取项目源码并解压或检出后，在终端进入包含 `compose.yaml`、`.env.example` 和 `scripts/` 的目录。下文命令均从这个目录执行，不要求将项目放在指定位置。
+在终端进入包含 `compose.yaml`、`.env.example` 和 `scripts/` 的项目根目录，执行下文命令。
 
 ## 1. 准备环境
 
@@ -24,7 +24,7 @@ docker compose version
 
 ## 2. 首次配置与启动
 
-仅当 `.env` 不存在时，从模板创建。已有 `.env` 不要覆盖。
+首次配置时从模板创建 `.env`。已有该文件时直接检查配置项。
 
 Windows PowerShell：
 
@@ -50,7 +50,7 @@ fi
 | `TRACECLUE_MODEL_API_KEY` | 聊天模型服务的 API 密钥。不要提交 `.env` 或把密钥贴到日志、截图中。 |
 | `TRACECLUE_MODEL_BASE_URL`、`TRACECLUE_MODEL_NAME` | 可选。切换服务时填对应的 API 地址和模型名，留空使用仓库默认配置。`localhost` 和 `127.0.0.1` 在容器内指向容器自身；若聊天服务运行在 Windows 宿主机，可用 `host.docker.internal`。 |
 
-嵌入服务使用项目配置的 Ollama 模型；默认无需修改。知识库中的预计算向量与指定模型版本绑定，不要为绕过版本校验而随意更换模型配置。
+知识库的预计算向量与指定模型版本绑定。启动脚本会核对 Ollama 模型版本。
 
 ```text
 python scripts/start.py --build
@@ -62,7 +62,7 @@ python scripts/start.py --build
 
 1. 打开 [TraceClue](http://127.0.0.1:5173/)；页面应能加载并显示对话入口。
 2. 打开[后端健康接口](http://127.0.0.1:18080/api/health)和[前端代理健康接口](http://127.0.0.1:5173/api/health)。两者均应返回 `{"status":"ok"}`。自定义端口时以启动脚本输出为准。健康检查不调用聊天模型。
-3. 用 [README 中的验收案例](../README.md#验收案例) 发起一次对话，在「查看依据」中核对查询条件与返回记录。README 中记录的是预期结果，不是本次实际运行报告。
+3. 在对话页面提交排障问题，打开「查看依据」，核对查询条件和返回记录。
 
 ```text
 docker compose ps -a
