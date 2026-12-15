@@ -82,7 +82,7 @@ services:
       - ./var:/app/var
       - ${TRACECLUE_DATASET_ROOT}:/dataset:ro
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${TRACECLUE_API_PORT:-18080}:8000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
 

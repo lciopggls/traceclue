@@ -17,6 +17,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -274,16 +276,36 @@ def load_knowledge(dump: Path, env: dict[str, str]) -> None:
     compose("exec", "-T", "postgres", "rm", "-f", "/tmp/knowledge.dump", env=env)
 
 
+def wait_ready(port: int) -> None:
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    deadline = time.monotonic() + 60
+    for address in (f'http://127.0.0.1:{port}', 'http://127.0.0.1:5173'):
+        url = address + '/api/health'
+        while time.monotonic() < deadline:
+            try:
+                with opener.open(url, timeout=2) as response:
+                    if response.status == 200 and response.headers.get_content_type() == 'application/json':
+                        break
+            except OSError:
+                pass
+            time.sleep(1)
+        else:
+            raise SystemExit(f'健康检查超时：{url}，请运行 docker compose logs --tail 50 backend frontend')
+
+
 def main() -> None:
     """校验配置、准备数据、起全栈；每一步都可以单独重跑。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", action="store_true", help="强制重新构建镜像")
     args = parser.parse_args(namespace=Arguments())
     values = read_env()
+    port = values.get('TRACECLUE_API_PORT') or '18080'
+    if not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535:
+        raise SystemExit('TRACECLUE_API_PORT 应为 1 到 65535 的整数')
     dataset = resolve_dataset(values[DATASET_KEY])
     say(f"数据集：{dataset}")
     # compose 读 shell 环境优先于 .env，因此这里传绝对路径，用户写的相对路径原样保留。
-    env = {**os.environ, DATASET_KEY: str(dataset)}
+    env = {**os.environ, DATASET_KEY: str(dataset), 'TRACECLUE_API_PORT': str(int(port))}
     try:
         say("启动 PostgreSQL")
         compose("up", "-d", "--wait", "postgres", env=env)
@@ -298,7 +320,8 @@ def main() -> None:
     except subprocess.CalledProcessError as error:
         parts: list[str] = [str(part) for part in list(error.cmd)]  # pyright: ignore[reportAny]
         raise SystemExit(f"命令失败：{' '.join(parts)}") from None
-    print("\n✓ 网页 http://127.0.0.1:5173/   接口 http://127.0.0.1:8000/")
+    wait_ready(int(port))
+    print(f"\n网页 http://127.0.0.1:5173/   接口 http://127.0.0.1:{int(port)}/api/health")
 
 
 if __name__ == "__main__":
