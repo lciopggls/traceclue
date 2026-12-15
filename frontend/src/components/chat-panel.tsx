@@ -14,6 +14,8 @@ import {
   User,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
+import { strategies, type Strategy } from '@/lib/session-api'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { MarkdownContent } from '@/components/markdown-content'
@@ -56,6 +58,7 @@ export function ChatPanel({
 }) {
   // 草稿和滚动属于聊天界面；网络重试 ID 由操作 hook 持有。
   const [draft, setDraft] = useState('')
+  const [strategy, setStrategy] = useState<Strategy>('auto')
   const draftSession = useRef(active)
   const { pending } = actions
   const running = status === 'running'
@@ -66,7 +69,7 @@ export function ChatPanel({
   }, [active])
   async function submit(content = draft) {
     pinned.current = true
-    const accepted = await actions.submitMessage(content)
+    const accepted = await actions.submitMessage(content, strategy)
     if (accepted && draftSession.current === active) setDraft('')
   }
   const bottom = useRef<HTMLDivElement>(null)
@@ -303,8 +306,20 @@ export function ChatPanel({
             }}
             rows={2}
           />
-          <div className="mt-1 flex items-center justify-between">
-            <span className="flex items-center gap-2 pl-1 font-mono text-[10px] text-muted-foreground">
+          <div className="mt-1 flex items-center gap-2">
+            <Select value={strategy} onValueChange={(value) => setStrategy(value as Strategy)}
+              disabled={pending || running || canContinue}>
+              <SelectTrigger size="sm" aria-label="检索策略" className="shrink-0 gap-2 px-2 text-xs">
+                <span className="text-muted-foreground">检索</span>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" side="top" align="start">
+                {Object.entries(strategies).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span className="min-w-0 flex-1 truncate pl-1 font-mono text-[10px] text-muted-foreground">
               <span className="size-1.5 rounded-xs bg-slate-400" />
               {meta?.model ?? '尚未连接'}
             </span>

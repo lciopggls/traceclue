@@ -1,4 +1,5 @@
 import { modelTextDelta } from './model-events'
+import { strategies, type Strategy } from './lib/session-api'
 /* 把事件投影成 AI 交互流程：每次模型调用展示请求（消息与工具）与响应，工具调用单列。 */
 import { objectValue, textValue, numberValue, messageValue } from './event-data'
 import type { TraceEvent } from './state'
@@ -230,13 +231,14 @@ export function projectRunTrace(events: TraceEvent[]): TraceEntry[] {
       const sources = related(event).filter((item) => item.type.startsWith(`${family}.`))
       sources.forEach((item) => covered.add(item.event_id))
       const request = sources.find((item) => item.type === `${family}.request`)
+      const strategy = strategies[textValue(request?.payload.strategy) as Strategy]
       const result = sources.find((item) => item.type === `${family}.response`)
       const failure = sources.find((item) => /\.(error|canceled)$/.test(item.type))
       rows.push({
         id: event.event_id,
         kind: 'event',
         seq: event.seq,
-        label: family === 'knowledge' ? '知识检索' : '查询向量化',
+        label: family === 'knowledge' ? (strategy ? `知识检索 · ${strategy}` : '知识检索') : '查询向量化',
         message: {
           content:
             family === 'knowledge'

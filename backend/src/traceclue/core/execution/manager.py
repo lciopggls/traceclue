@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections import defaultdict
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
@@ -22,6 +23,17 @@ from traceclue.core.execution.types import TurnRecord, TurnStarted, WorkflowIden
 from traceclue.core.json import JsonObject, to_json_object
 
 logger = logging.getLogger(__name__)
+
+IDENTIFIER = re.compile(r'(?<![a-z0-9_])(?:fp-\d+|[a-z][a-z0-9]*(?:_[a-z0-9]+)+|http\s*[45]\d\d)(?![a-z0-9_])', re.I | re.ASCII)
+
+
+def choose_strategy(mode: str, question: str) -> str:
+    if mode != 'auto':
+        return mode
+    text = question.strip(' \t\n`。，？?!！')
+    if IDENTIFIER.fullmatch(text):
+        return 'bm25'
+    return 'hybrid' if IDENTIFIER.search(text) else 'dense'
 
 
 @dataclass
@@ -113,16 +125,18 @@ class SessionManager:
         """返回可供会话列表显示的摘要，不读取整段模型请求或回答正文。"""
         return await asyncio.to_thread(self.store.session_summaries)
 
-    async def submit_message(self, session_id: str, request_id: str, content: str) -> TurnRecord:
+    async def submit_message(self, session_id: str, request_id: str, content: str, *,
+                             strategy: str | None = None) -> TurnRecord:
         """提交一条用户消息；同一 request_id 与内容重试时返回原运行。"""
-        return await self._submit_run(session_id, request_id, content, resume=False)
+        return await self._submit_run(session_id, request_id, content, resume=False, strategy=strategy)
 
     async def resume_run(self, session_id: str, request_id: str) -> TurnRecord:
         """从上次已提交的检查点重跑中断输入，不重复追加用户消息。"""
         return await self._submit_run(session_id, request_id, None, resume=True)
 
     async def _submit_run(
-        self, session_id: str, request_id: str, content: str | None, *, resume: bool
+        self, session_id: str, request_id: str, content: str | None, *, resume: bool,
+        strategy: str | None = None,
     ) -> TurnRecord:
         # 整段提交共用会话锁。任务登记完成前，其他提交或取消不能进入。
         """在会话锁内检查重复请求、准备并提交 Run，再登记后台任务，返回受理记录。"""
@@ -131,14 +145,25 @@ class SessionManager:
             session = await self.get_session(session_id)
             previous_run = self._find_duplicate(session, request_id, content, resume=resume)
             if previous_run is not None:
+                if not resume and previous_run['config'].get('requested_strategy') != strategy:
+                    raise Conflict('request_id reused with different retrieval strategy')
                 return previous_run
 
             input_message = self._resolve_run_input(session, content, resume=resume)
             prepared = await self._prepare_run(session, request_id, input_message, resume=resume)
+            config = prepared.started_event['config']
+            if resume:
+                previous = session['runs'][-1]['config']
+                config['requested_strategy'] = previous.get('requested_strategy')
+                selected = str(previous.get('retrieval_strategy', self.settings.retrieval_strategy))
+            else:
+                config['requested_strategy'] = strategy
+                selected = choose_strategy(strategy or self.settings.retrieval_strategy, input_message)
+            config['retrieval_strategy'] = selected
             receipt = await self._persist_run(session_id, prepared)
             # 此处到登记之间没有 await，取消不会留下已提交却没有执行者的运行。
             self.tasks[session_id] = asyncio.create_task(
-                self._execute(session_id, prepared.run_id, prepared.workflow_input)
+                self._execute(session_id, prepared.run_id, prepared.workflow_input, selected)
             )
             return receipt
 
@@ -236,7 +261,7 @@ class SessionManager:
         )
 
     # 回答和阶段状态在同批事件中提交，防止出现有回答却没有对应状态的历史。
-    async def _execute(self, session_id: str, run_id: str, value: TurnInput):
+    async def _execute(self, session_id: str, run_id: str, value: TurnInput, strategy: str):
         """在后台执行工作流，将其结果转为原子提交的会话事件。
 
         只有 completed / waiting_user 可作为成功结果；失败不会覆盖上一轮已提交状态。
@@ -247,7 +272,7 @@ class SessionManager:
         runtime = AgentRuntime(
             tracer,
             self.resources.source_client,
-            self.resources.document_retriever(tracer),
+            self.resources.document_retriever(tracer, strategy),
             self.settings.knowledge_collection_id,
         )
         try:

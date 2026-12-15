@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
-import { errorMessage, sessionApi } from '@/lib/session-api'
+import { errorMessage, sessionApi, type Strategy } from '@/lib/session-api'
 
 export type RunActions = {
   pending: boolean
   createSession: () => Promise<boolean>
-  submitMessage: (content: string) => Promise<boolean>
+  submitMessage: (content: string, strategy: Strategy) => Promise<boolean>
   resumeRun: () => Promise<boolean>
   cancelRun: () => Promise<boolean>
 }
@@ -14,6 +14,7 @@ type Submission = {
   sessionId: string
   operation: 'message' | 'resume'
   content?: string
+  strategy?: Strategy
 }
 
 /** 请求幂等与操作互斥；运行最终状态始终以 SSE 事件为准。 */
@@ -53,7 +54,7 @@ export function useRunActions(options: {
       previous &&
       previous.sessionId === next.sessionId &&
       previous.operation === next.operation &&
-      previous.content === next.content
+      previous.content === next.content && previous.strategy === next.strategy
     )
       return previous.id
     const id = crypto.randomUUID()
@@ -78,7 +79,7 @@ export function useRunActions(options: {
     })
   }
 
-  async function submitMessage(content: string) {
+  async function submitMessage(content: string, strategy: Strategy) {
     const text = content.trim()
     if (!text || ['running', 'failed', 'interrupted', 'canceled'].includes(status)) return false
     return perform(async () => {
@@ -88,8 +89,8 @@ export function useRunActions(options: {
         targetId = session.id
         selectSession(targetId)
       }
-      const id = requestId({ sessionId: targetId, operation: 'message', content: text })
-      await sessionApi.submitMessage(targetId, id, text)
+      const id = requestId({ sessionId: targetId, operation: 'message', content: text, strategy })
+      await sessionApi.submitMessage(targetId, id, text, strategy)
       submission.current = null
       await refreshAfterAcceptance()
     })

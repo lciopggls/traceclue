@@ -5,7 +5,7 @@ import asyncio
 import json
 from collections.abc import AsyncGenerator
 from contextlib import ExitStack, asynccontextmanager
-from typing import Annotated, ClassVar, cast
+from typing import Annotated, ClassVar, Literal, cast
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
@@ -29,6 +29,7 @@ class MessageBody(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid")
     request_id: str = Field(min_length=1, max_length=128)
     content: str = Field(min_length=1, max_length=20000)
+    retrieval_strategy: Literal['auto', 'dense', 'bm25', 'hybrid'] | None = None
 
 
 class ContinueBody(BaseModel):
@@ -141,7 +142,9 @@ def create_app(settings: Settings, workflow: Workflow) -> FastAPI:
         content = body.content.strip()
         if not content:
             raise HTTPException(422, "Message cannot be blank")
-        return await get_manager().submit_message(session_id, body.request_id, content)
+        return await get_manager().submit_message(
+            session_id, body.request_id, content, strategy=body.retrieval_strategy
+        )
 
     async def resume(session_id: str, body: ContinueBody) -> TurnRecord:
         return await get_manager().resume_run(session_id, body.request_id)

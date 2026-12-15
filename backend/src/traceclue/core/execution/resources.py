@@ -60,7 +60,7 @@ class RuntimeResources:
         self.retriever: Callable[[Tracer], DocumentRetriever] | None = retriever
         self.source_client: SourceClient | None = SourceClient(sources) if sources else None
 
-    def document_retriever(self, tracer: Tracer) -> DocumentRetriever | None:
+    def document_retriever(self, tracer: Tracer, strategy: str | None = None) -> DocumentRetriever | None:
         """为一轮运行装配带追踪的检索客户端；连接池仍由本对象持有并复用。"""
         if self.retriever is not None:
             return self.retriever(tracer)
@@ -68,7 +68,7 @@ class RuntimeResources:
             return None
         embeddings = EmbeddingClient(OpenAiEmbeddingModel(self.settings.embedding), tracer)
         return KnowledgeClient(self.vectors, embeddings, tracer, lexical=self.lexical,
-                               strategy=self.settings.retrieval_strategy,
+                               strategy=strategy or self.settings.retrieval_strategy,
                                indexed_collection=self.settings.knowledge_collection_id)
 
     @classmethod
@@ -88,7 +88,8 @@ class RuntimeResources:
         )
         # 检索与版本核对共用同一个连接池；管理器结束全部任务后再统一关闭。
         resources = cls(settings, sources, knowledge, knowledge)
-        if knowledge and settings.knowledge_collection_id and settings.retrieval_strategy != 'dense':
+        # Any chat turn can opt into lexical search, even with a dense default.
+        if knowledge and settings.knowledge_collection_id:
             try:
                 resources.lexical = BM25(knowledge.index_passages(settings.knowledge_collection_id))
             except Exception:

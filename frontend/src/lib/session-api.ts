@@ -1,5 +1,13 @@
 import type { Meta, Session, TraceEvent } from '@/state'
 
+export const strategies = {
+  auto: '自动选择',
+  hybrid: '混合检索',
+  bm25: '关键词 BM25',
+  dense: '向量检索',
+}
+export type Strategy = keyof typeof strategies
+
 async function request<T>(
   path: string,
   method: 'GET' | 'POST' | 'DELETE',
@@ -38,8 +46,10 @@ export const sessionApi = {
   listSessions: () => request<Session[]>('/sessions', 'GET'),
   createSession: () => request<Session>('/sessions', 'POST', {}),
   getEvents: (id: string) => request<TraceEvent[]>(`/sessions/${id}/events`, 'GET'),
-  submitMessage: (id: string, requestId: string, content: string) =>
-    request(`/sessions/${id}/messages`, 'POST', { request_id: requestId, content }),
+  submitMessage: (id: string, requestId: string, content: string, strategy: Strategy) =>
+    request(`/sessions/${id}/messages`, 'POST', {
+      request_id: requestId, content, retrieval_strategy: strategy,
+    }),
   resumeRun: (id: string, requestId: string) =>
     request(`/sessions/${id}/continue`, 'POST', { request_id: requestId }),
   cancelRun: (id: string) => request(`/sessions/${id}/cancel`, 'POST', {}),
